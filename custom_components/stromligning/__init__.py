@@ -1,4 +1,4 @@
-"""Set up the Strømligning integration."""
+"""Set up the Strømligning HACS integration."""
 
 from random import randint
 
