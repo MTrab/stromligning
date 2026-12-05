@@ -17,10 +17,12 @@
                     "company": "Elleverandør",
                     "aggregation": "Dataopløsning på priser",
                     "forecasts": "Inkluder prisudsigter for den næste uge? (kan være unøjagtige)",
+                    "daily_price_sensor": "Tilføj døgnpriser i Nord Pool-format",
                     "production_prices": "Inkluder salgspriser for overskudsproduktion (f.eks. solceller)?",
                     "api_key": "API-nøgle (valgfri)"
                 },
                 "data_description": {
+                    "daily_price_sensor": "Viser de eksisterende priser for i dag og i morgen i Nord Pool-format. Varianten inkl. moms er aktiv som standard. Varianten ekskl. moms kan aktiveres under entiteter.",
                     "api_key": "Valgfri. Opret en personlig API-nøgle på stromligning.dk/bruger/api-noegler. Med en nøgle tælles grænsen for antal kald per nøgle i stedet for per IP-adresse."
                 }
             },
@@ -57,10 +59,12 @@
                     "company": "Elleverandør",
                     "aggregation": "Dataopløsning på priser",
                     "forecasts": "Inkluder prisudsigter for den næste uge? (kan være unøjagtige)",
+                    "daily_price_sensor": "Tilføj døgnpriser i Nord Pool-format",
                     "production_prices": "Inkluder salgspriser for overskudsproduktion (f.eks. solceller)?",
                     "api_key": "API-nøgle (valgfri)"
                 },
                 "data_description": {
+                    "daily_price_sensor": "Viser de eksisterende priser for i dag og i morgen i Nord Pool-format. Varianten inkl. moms er aktiv som standard. Varianten ekskl. moms kan aktiveres under entiteter.",
                     "api_key": "Valgfri. Opret en personlig API-nøgle på stromligning.dk/bruger/api-noegler. Med en nøgle tælles grænsen for antal kald per nøgle i stedet for per IP-adresse."
                 }
             },
@@ -83,6 +87,12 @@
     },
     "entity": {
         "sensor": {
+            "daily_prices": {
+                "name": "Døgnpriser inkl. moms i Nord Pool-format"
+            },
+            "daily_prices_ex_vat": {
+                "name": "Døgnpriser ekskl. moms i Nord Pool-format"
+            },
             "current_price_vat": {
                 "name": "Aktuel inkl. moms",
                 "state_attributes": {

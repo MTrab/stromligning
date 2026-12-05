@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass, replace
 
 from homeassistant.components import sensor
 from homeassistant.components.sensor import (
@@ -22,12 +23,46 @@ from .base import (
     StromligningEntity,
     StromligningSensorEntityDescription,
     build_price_attributes,
+    build_price_periods,
 )
-from .const import ATTR_PRICES, CONF_FORECASTS, CONF_PRODUCTION_PRICES, DOMAIN
+from .const import (
+    ATTR_FORECAST_DATA,
+    ATTR_PRICES,
+    CONF_DAILY_PRICE_SENSOR,
+    CONF_FORECASTS,
+    CONF_PRODUCTION_PRICES,
+    DOMAIN,
+)
 
 LOGGER = logging.getLogger(__name__)
 
 AtValueGetter = Callable[[StromligningAPI], object]
+
+
+@dataclass(frozen=True, kw_only=True)
+class DailyPriceSensorDescription(StromligningSensorEntityDescription):
+    """Select the price field used for the daily lists."""
+
+    price_field: str
+
+
+DAILY_PRICE_VAT = DailyPriceSensorDescription(
+    key="daily_prices",
+    icon="mdi:calendar-clock",
+    price_field="total",
+    value_fn=lambda api: api.get_current(vat=True),
+    suggested_display_precision=2,
+    translation_key="daily_prices",
+    unit_of_measurement="kr/kWh",  # type: ignore
+)
+DAILY_PRICE_EX_VAT = replace(
+    DAILY_PRICE_VAT,
+    key="daily_prices_ex_vat",
+    price_field="value",
+    value_fn=lambda api: api.get_current(vat=False),
+    translation_key="daily_prices_ex_vat",
+    entity_registry_enabled_default=False,
+)
 
 SENSORS = [
     StromligningSensorEntityDescription(
@@ -487,6 +522,12 @@ async def async_setup_entry(hass, entry: StromligningConfigEntry, async_add_devi
         )
         sensors.append(entity)
 
+    if entry.options.get(CONF_DAILY_PRICE_SENSOR, False):
+        sensors.extend(
+            StromligningDailyPriceSensor(description, hass, entry)
+            for description in (DAILY_PRICE_VAT, DAILY_PRICE_EX_VAT)
+        )
+
     async_add_devices(sensors)
 
 
@@ -646,3 +687,42 @@ class StromligningSensor(StromligningEntity, SensorEntity):
         """Subscribe only while added and populate the initial state."""
         await super().async_added_to_hass()
         self.handle_update()
+
+
+class StromligningDailyPriceSensor(StromligningSensor):
+    """Expose today's and tomorrow's total prices in Nord Pool format."""
+
+    entity_description: DailyPriceSensorDescription
+
+    _unrecorded_attributes = frozenset(
+        {"today", "tomorrow", "raw_today", "raw_tomorrow"}
+    )
+
+    def handle_attributes(self) -> None:
+        """Expose tomorrow's forecast only when it is enabled and needed."""
+        tomorrow_valid = self.api.tomorrow_available
+        forecast_data = (
+            not tomorrow_valid
+            and self._config.options.get(CONF_FORECASTS, False)
+            and self.api.forecast_data
+        )
+        aggregation = self.api.get_aggregation()
+        price_field = self.entity_description.price_field
+        total_price = lambda price: price["price"][price_field]
+        raw_today = build_price_periods(
+            self.api.prices_today, total_price, aggregation, value_key="value"
+        )
+        raw_tomorrow = build_price_periods(
+            self.api.prices_tomorrow if tomorrow_valid or forecast_data else [],
+            total_price,
+            aggregation,
+            value_key="value",
+        )
+        self._attr_extra_state_attributes = {
+            "today": [period["value"] for period in raw_today],
+            "tomorrow": [period["value"] for period in raw_tomorrow],
+            "raw_today": raw_today,
+            "raw_tomorrow": raw_tomorrow,
+            "tomorrow_valid": tomorrow_valid,
+            ATTR_FORECAST_DATA: forecast_data,
+        }
