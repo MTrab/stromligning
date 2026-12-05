@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass, replace
 
 from homeassistant.components import sensor
 from homeassistant.components.sensor import (
@@ -37,13 +38,30 @@ LOGGER = logging.getLogger(__name__)
 
 AtValueGetter = Callable[[StromligningAPI], object]
 
-DAILY_PRICE_SENSOR = StromligningSensorEntityDescription(
+
+@dataclass(frozen=True, kw_only=True)
+class DailyPriceSensorDescription(StromligningSensorEntityDescription):
+    """Select the price field used for the daily lists."""
+
+    price_field: str
+
+
+DAILY_PRICE_VAT = DailyPriceSensorDescription(
     key="daily_prices",
     icon="mdi:calendar-clock",
-    value_fn=lambda api: api.get_current(),
+    price_field="total",
+    value_fn=lambda api: api.get_current(vat=True),
     suggested_display_precision=2,
     translation_key="daily_prices",
     unit_of_measurement="kr/kWh",  # type: ignore
+)
+DAILY_PRICE_EX_VAT = replace(
+    DAILY_PRICE_VAT,
+    key="daily_prices_ex_vat",
+    price_field="value",
+    value_fn=lambda api: api.get_current(vat=False),
+    translation_key="daily_prices_ex_vat",
+    entity_registry_enabled_default=False,
 )
 
 SENSORS = [
@@ -505,7 +523,10 @@ async def async_setup_entry(hass, entry: StromligningConfigEntry, async_add_devi
         sensors.append(entity)
 
     if entry.options.get(CONF_DAILY_PRICE_SENSOR, False):
-        sensors.append(StromligningDailyPriceSensor(DAILY_PRICE_SENSOR, hass, entry))
+        sensors.extend(
+            StromligningDailyPriceSensor(description, hass, entry)
+            for description in (DAILY_PRICE_VAT, DAILY_PRICE_EX_VAT)
+        )
 
     async_add_devices(sensors)
 
@@ -671,6 +692,8 @@ class StromligningSensor(StromligningEntity, SensorEntity):
 class StromligningDailyPriceSensor(StromligningSensor):
     """Expose today's and tomorrow's total prices in Nord Pool format."""
 
+    entity_description: DailyPriceSensorDescription
+
     _unrecorded_attributes = frozenset(
         {"today", "tomorrow", "raw_today", "raw_tomorrow"}
     )
@@ -684,7 +707,8 @@ class StromligningDailyPriceSensor(StromligningSensor):
             and self.api.forecast_data
         )
         aggregation = self.api.get_aggregation()
-        total_price = lambda price: price["price"]["total"]
+        price_field = self.entity_description.price_field
+        total_price = lambda price: price["price"][price_field]
         raw_today = build_price_periods(
             self.api.prices_today, total_price, aggregation, value_key="value"
         )

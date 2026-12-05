@@ -67,9 +67,15 @@ the config entry and is never logged.
 ## Daily prices in Nord Pool format
 
 Select "Add daily prices in Nord Pool format" during setup or in the integration
-options. The setting is off by default. The `daily_prices` sensor combines the existing
-prices for today and tomorrow for cards and automations that use Nord Pool
-attributes. Its state is the current total price including VAT in DKK/kWh.
+options. The setting is off by default. Both sensors combine the existing prices
+for today and tomorrow for cards and automations that use Nord Pool attributes.
+Their state is the current total price in DKK/kWh.
+
+- `daily_prices` includes VAT in its state and price lists.
+- `daily_prices_ex_vat` excludes VAT from its state and price lists. Enable this
+  sensor in the entity settings if needed.
+
+Both sensors use the same price attributes and forecast rules.
 
 - `today` and `tomorrow` list prices in chronological order at the configured
   resolution (hourly or 15 minutes).

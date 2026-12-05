@@ -22,7 +22,7 @@
                     "api_key": "API key (optional)"
                 },
                 "data_description": {
-                    "daily_price_sensor": "Combines the existing prices for today and tomorrow incl. VAT in one sensor for cards and automations that use Nord Pool attributes.",
+                    "daily_price_sensor": "Shows the existing prices for today and tomorrow in Nord Pool format. The sensor including VAT is enabled by default. You can enable the sensor excluding VAT in the entity settings.",
                     "api_key": "Optional. Create a personal API key at stromligning.dk/bruger/api-noegler. Requests with a key are rate limited per key instead of per IP address."
                 }
             },
@@ -64,7 +64,7 @@
                     "api_key": "API key (optional)"
                 },
                 "data_description": {
-                    "daily_price_sensor": "Combines the existing prices for today and tomorrow incl. VAT in one sensor for cards and automations that use Nord Pool attributes.",
+                    "daily_price_sensor": "Shows the existing prices for today and tomorrow in Nord Pool format. The sensor including VAT is enabled by default. You can enable the sensor excluding VAT in the entity settings.",
                     "api_key": "Optional. Create a personal API key at stromligning.dk/bruger/api-noegler. Requests with a key are rate limited per key instead of per IP address."
                 }
             },
@@ -88,7 +88,10 @@
     "entity": {
         "sensor": {
             "daily_prices": {
-                "name": "Daily prices in Nord Pool format"
+                "name": "Daily prices incl. VAT in Nord Pool format"
+            },
+            "daily_prices_ex_vat": {
+                "name": "Daily prices excl. VAT in Nord Pool format"
             },
             "current_price_vat": {
                 "name": "Current incl. VAT",

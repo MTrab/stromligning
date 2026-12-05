@@ -672,6 +672,13 @@ async def test_daily_price_sensor_config_and_options(integration_hass, library):
     unique_id = f"daily_prices_{entry.entry_id}".lower()
     entity_id = registry.async_get_entity_id("sensor", DOMAIN, unique_id)
     assert hass.states.get(entity_id) is not None
+    net_id = registry.async_get_entity_id(
+        "sensor", DOMAIN, f"daily_prices_ex_vat_{entry.entry_id}".lower()
+    )
+    assert (
+        registry.async_get(net_id).disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    )
+    assert hass.states.get(net_id) is None
     entry_unique_id = entry.unique_id
 
     for enabled in (False, True):
@@ -694,11 +701,24 @@ async def test_daily_price_sensor_config_and_options(integration_hass, library):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
+    ("sensor_key", "vat", "first_price", "published_price"),
+    [("daily_prices", True, -5, 2.5), ("daily_prices_ex_vat", False, -4, 2)],
+)
+@pytest.mark.parametrize(
     ("aggregation", "forecasts", "tomorrow_count"),
     [("1h", False, 25), ("15m", True, 100)],
 )
 async def test_daily_prices_refresh_and_rollover(
-    integration_hass, library, monkeypatch, aggregation, forecasts, tomorrow_count
+    integration_hass,
+    library,
+    monkeypatch,
+    aggregation,
+    forecasts,
+    tomorrow_count,
+    sensor_key,
+    vat,
+    first_price,
+    published_price,
 ):
     """Switch sources after a completed refresh and rebucket across midnight."""
     from datetime import datetime, timedelta
@@ -720,23 +740,34 @@ async def test_daily_prices_refresh_and_rollover(
             midnight = now.replace(hour=0) + timedelta(days=1)
             records = day_records(midnight, aggregation, forecast=not published)
             if published:
-                records[0]["price"]["total"] = 2.5
+                records[0]["price"] = {"total": 2.5, "value": 2}
             client.prices.extend(records)
 
     monkeypatch.setattr(Stromligning, "update", update)
-    entry = await add_entry(
-        hass,
-        legacy_entry(
-            forecasts=forecasts, aggregation=aggregation, daily_price_sensor=True
-        ),
+    entry = legacy_entry(
+        forecasts=forecasts, aggregation=aggregation, daily_price_sensor=True
     )
+    if not vat:
+        with patch.object(
+            hass.config_entries, "async_setup", AsyncMock(return_value=True)
+        ):
+            await hass.config_entries.async_add(entry)
+        er.async_get(hass).async_get_or_create(
+            "sensor",
+            DOMAIN,
+            f"{sensor_key}_{entry.entry_id}".lower(),
+            config_entry=entry,
+            suggested_object_id=f"my_existing_prices_{sensor_key}",
+            disabled_by=None,
+        )
+    await add_entry(hass, entry)
     coordinator = entry.runtime_data
-    entity_id = "sensor.my_existing_prices_daily_prices"
+    entity_id = f"sensor.my_existing_prices_{sensor_key}"
     state = hass.states.get(entity_id)
     initial = state.attributes
-    assert float(state.state) == coordinator.api.get_current()
-    assert initial["today"][0] == -5
-    assert initial["raw_today"][0]["value"] == -5
+    assert float(state.state) == coordinator.api.get_current(vat=vat)
+    assert initial["today"][0] == first_price
+    assert initial["raw_today"][0]["value"] == first_price
     assert initial["tomorrow_valid"] is False
     assert initial["forecast_data"] is forecasts
     assert (
@@ -744,6 +775,9 @@ async def test_daily_prices_refresh_and_rollover(
         == len(initial["raw_tomorrow"])
         == (tomorrow_count if forecasts else 0)
     )
+    if forecasts:
+        assert initial["tomorrow"][0] == first_price
+        assert initial["raw_tomorrow"][0]["value"] == first_price
 
     entered, release = asyncio.Event(), asyncio.Event()
     original_fetch = coordinator.api.update_prices
@@ -767,7 +801,7 @@ async def test_daily_prices_refresh_and_rollover(
     updated = hass.states.get(entity_id).attributes
     assert updated["tomorrow_valid"] is True
     assert updated["forecast_data"] is False
-    assert updated["tomorrow"][0] == 2.5
+    assert updated["tomorrow"][0] == published_price
     raw = updated["raw_tomorrow"]
     assert updated["tomorrow"] == [period["value"] for period in raw]
     assert len(raw) == tomorrow_count
