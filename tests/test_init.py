@@ -1120,6 +1120,11 @@ async def test_agreement_description_preserves_names(
         )
         dr.async_get(hass).async_get_or_create(
             config_entry_id=entry.entry_id,
+            identifiers={(DOMAIN, "unrelated-device")},
+            name="Unrelated device",
+        )
+        dr.async_get(hass).async_get_or_create(
+            config_entry_id=entry.entry_id,
             identifiers={(DOMAIN, entry.entry_id)},
             name="Strømligning",
         )
