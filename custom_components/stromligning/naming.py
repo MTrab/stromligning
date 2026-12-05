@@ -18,7 +18,8 @@ def configuration_description(product_name: str, options: Mapping[str, Any]) -> 
 
 def device_name(hass, entry) -> str | None:
     """Preserve every registered device name, including the old default name."""
-    device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, entry.entry_id)})
-    if device is not None:
-        return device.name
+    identifier = (DOMAIN, entry.entry_id)
+    for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id):
+        if identifier in device.identifiers:
+            return device.name
     return entry.data.get(CONF_NAME, CONF_DEFAULT_NAME)
