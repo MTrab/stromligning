@@ -725,7 +725,4 @@ class StromligningDailyPriceSensor(StromligningSensor):
             "raw_tomorrow": raw_tomorrow,
             "tomorrow_valid": tomorrow_valid,
             ATTR_FORECAST_DATA: forecast_data,
-            "today_forecast": any(
-                price.get("forecast", False) for price in self.api.prices_today
-            ),
         }

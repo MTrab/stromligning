@@ -768,6 +768,7 @@ async def test_daily_prices_refresh_and_rollover(
     assert float(state.state) == coordinator.api.get_current(vat=vat)
     assert initial["today"][0] == first_price
     assert initial["raw_today"][0]["value"] == first_price
+    assert "today_forecast" not in initial
     assert initial["tomorrow_valid"] is False
     assert initial["forecast_data"] is forecasts
     assert (
@@ -818,7 +819,6 @@ async def test_daily_prices_refresh_and_rollover(
     await coordinator._local_update(now)
     rolled = hass.states.get(entity_id).attributes
     assert rolled["raw_today"] == raw
-    assert rolled["today_forecast"] is False
     assert rolled["raw_tomorrow"] == []
     assert rolled["tomorrow_valid"] is rolled["forecast_data"] is False
     assert library.update.call_count == 2

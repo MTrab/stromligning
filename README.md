@@ -86,8 +86,6 @@ Both sensors use the same price attributes and forecast rules.
   With forecasts enabled, the sensor can show these prices until the next
   successful fetch of published prices. The lists for tomorrow are empty when
   neither published prices nor an enabled forecast is available.
-- `today_forecast` is true if today's list still contains forecast prices,
-  for example after midnight if published prices have been delayed.
 
 ## Spot price forecasts
 
