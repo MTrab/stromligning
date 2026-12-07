@@ -916,6 +916,14 @@ def fixed_library(library, monkeypatch):
             }
             for product in ("fixed", "second_fixed")
         )
+        client.available_companies.append(
+            {
+                "id": "monthly",
+                "name": "Monthly",
+                "productType": "fixed",
+                "fixedPriceKind": "period",
+            }
+        )
 
     def update(client, start):
         library.net_prices.append(client.electricity_price)
@@ -1049,6 +1057,50 @@ async def test_fixed_price_options_and_product_switch(integration_hass, fixed_li
     assert "electricity_price" not in entry.options
     assert entry.options["name"] == "My existing prices"
     assert fixed_library.net_prices[-2:] == [None, None]
+
+
+@pytest.mark.asyncio
+async def test_period_fixed_price_needs_no_price(integration_hass, fixed_library):
+    """A price that is the same for every customer comes from the API."""
+    hass = integration_hass
+    options = {"company": "monthly", "aggregation": "1h", "forecasts": False}
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}, data=options
+    )
+    assert result["type"] == "create_entry"
+    entry = result["result"]
+    assert "electricity_price" not in entry.options
+    await hass.async_block_till_done()
+    assert entry.state is config_entries.ConfigEntryState.LOADED
+    assert fixed_library.net_prices == [None, None]
+
+
+@pytest.mark.asyncio
+async def test_period_fixed_price_ignores_saved_price(integration_hass, fixed_library):
+    """A price saved before the API knew the period price is no longer used."""
+    from homeassistant.helpers import issue_registry as ir
+
+    hass = integration_hass
+    entry = legacy_entry("monthly")
+    with patch.object(
+        hass.config_entries, "async_setup", AsyncMock(return_value=False)
+    ):
+        await hass.config_entries.async_add(entry)
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, "electricity_price": 1.84}
+    )
+    await add_entry(hass, entry)
+    assert entry.state is config_entries.ConfigEntryState.LOADED
+    assert fixed_library.net_prices[-1] is None
+    issue_id = f"fixed_price_required_{entry.entry_id}"
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
+    result = await hass.config_entries.options.async_init(
+        entry.entry_id,
+        data={"company": "monthly", "aggregation": "1h", "forecasts": False},
+    )
+    assert result["type"] == "create_entry"
+    await hass.async_block_till_done()
+    assert "electricity_price" not in entry.options
 
 
 @pytest.mark.asyncio

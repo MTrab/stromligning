@@ -15,7 +15,7 @@ from homeassistant.helpers.selector import (
     TextSelectorConfig,
     TextSelectorType,
 )
-from pystromligning import Aggregation
+from pystromligning import Aggregation, requires_electricity_price
 from pystromligning.exceptions import (
     InvalidAPIKey,
     InvalidAPIResponse,
@@ -135,7 +135,7 @@ def electricity_price(value):
 
 
 class FixedPriceFlow:
-    """Collect the agreed price before validating a fixed-price product."""
+    """Collect the agreed price before validating a price locked at signup."""
 
     def _start_fixed_price(self, api, options, previous=None):
         self._price_api = api
@@ -225,7 +225,7 @@ class StromligningOptionsFlow(FixedPriceFlow, config_entries.OptionsFlowWithRelo
                     errors["base"] = "already_configured"
                 else:
                     api.set_company(user_input[CONF_COMPANY])
-                    if api.company.get("productType") == "fixed":
+                    if requires_electricity_price(api.company):
                         self._start_fixed_price(
                             api, user_input, self.config_entry.options
                         )
@@ -255,7 +255,7 @@ class StromligningOptionsFlow(FixedPriceFlow, config_entries.OptionsFlowWithRelo
         """Validate and recheck duplicates before saving options."""
         await validate(self.hass, api, options)
         if duplicate_entry(self.hass, options, self.config_entry.entry_id):
-            if api.company.get("productType") == "fixed":
+            if requires_electricity_price(api.company):
                 return self._show_fixed_price({"base": "already_configured"})
             return self.async_show_form(
                 step_id="init",
@@ -263,7 +263,7 @@ class StromligningOptionsFlow(FixedPriceFlow, config_entries.OptionsFlowWithRelo
                 errors={"base": "already_configured"},
             )
         saved = {**self.config_entry.options, **options}
-        if api.company.get("productType") != "fixed":
+        if not requires_electricity_price(api.company):
             saved.pop(CONF_ELECTRICITY_PRICE, None)
         if CONF_API_KEY not in options:
             saved.pop(CONF_API_KEY, None)
@@ -297,7 +297,7 @@ class StromligningConfigFlow(FixedPriceFlow, config_entries.ConfigFlow, domain=D
                 if duplicate_entry(self.hass, user_input):
                     return self.async_abort(reason="already_configured")
                 api.set_company(user_input[CONF_COMPANY])
-                if api.company.get("productType") == "fixed":
+                if requires_electricity_price(api.company):
                     self._start_fixed_price(api, user_input)
                     return await self.async_step_fixed_price()
                 return await self._async_save(api, user_input)
@@ -328,7 +328,7 @@ class StromligningConfigFlow(FixedPriceFlow, config_entries.ConfigFlow, domain=D
         if duplicate_entry(self.hass, options):
             return self.async_abort(reason="already_configured")
         saved = dict(options)
-        if api.company.get("productType") != "fixed":
+        if not requires_electricity_price(api.company):
             saved.pop(CONF_ELECTRICITY_PRICE, None)
         return self.async_create_entry(
             title=CONF_DEFAULT_NAME,

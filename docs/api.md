@@ -5,10 +5,12 @@ API documentation: https://stromligning.dk/api/docs/
 The integration uses `https://stromligning.dk/api` through `pystromligning`:
 
 - `GET /suppliers/find?lat=...&long=...` resolves the grid supplier at Home Assistant's home location.
-- `GET /companies?region=...` lists products. Each product's `productType` identifies `fixed` or `variable` pricing.
+- `GET /companies?region=...` lists products. Each product's `productType` identifies `fixed` or `variable` pricing. Fixed products also have `fixedPriceKind`: `period` when every customer pays the same price in each period, `signup` when each customer's price is locked when the agreement is made.
 - `GET /prices` retrieves the price breakdown for the selected product, supplier, date, aggregation and forecast setting.
 
-Fixed-price products require the `electricityPrice` query parameter in kr/kWh
+Fixed-price products with `fixedPriceKind` `period` are priced by the API from
+the product's price for each period, so `electricityPrice` is not sent. Other
+fixed-price products require the `electricityPrice` query parameter in kr/kWh
 excluding VAT. The integration stores the user's agreed electricity price
 including VAT and divides by 1.25 before passing it to the library. A live request
 with `electricityPrice=1.00` returned an electricity component with `value=1`,
