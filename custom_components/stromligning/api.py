@@ -11,7 +11,7 @@ from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.core import HomeAssistant
 from homeassistant.loader import async_get_loaded_integration
 from homeassistant.util import dt as dt_utils
-from pystromligning import Stromligning
+from pystromligning import Stromligning, requires_electricity_price
 from pystromligning.exceptions import (
     FixedPriceRequired,
     InvalidAPIKey,
@@ -45,9 +45,13 @@ def create_client(hass: HomeAssistant, options: dict) -> Stromligning:
 
 
 def set_electricity_price(api: Stromligning, options: dict) -> None:
-    """Convert the agreed price including 25% VAT to the API's net price."""
+    """Convert the agreed price including 25% VAT to the API's net price.
+
+    Only a fixed price locked at signup is the customer's own. A product with the
+    same price for every customer in each period is priced by the API.
+    """
     price = options.get(CONF_ELECTRICITY_PRICE)
-    if api.company.get("productType") != "fixed":
+    if not requires_electricity_price(api.company):
         price = None
     if price is not None:
         if isinstance(price, bool) or not isinstance(price, (int, float)):
@@ -55,7 +59,7 @@ def set_electricity_price(api: Stromligning, options: dict) -> None:
         if not math.isfinite(price) or price < 0:
             raise ValueError("Electricity price must be finite and non-negative")
         price = float(Decimal(str(price)) / Decimal("1.25"))
-    if api.company.get("productType") == "fixed" and price is None:
+    if requires_electricity_price(api.company) and price is None:
         raise FixedPriceRequired("Enter the agreed price in the integration options")
     api.set_electricity_price(price)
 

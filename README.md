@@ -147,15 +147,21 @@ This will result in a sensor showing the cheapest 3 hours within the known price
 
 ### Fixed-price agreements
 
-Fixed-price products have an extra setup step for your agreed electricity price
-in kr/kWh including VAT. Enter only the electricity price, without grid tariffs,
-taxes or subscription fees. The API calculates tariffs and taxes separately.
+Some fixed prices are the same for every customer and change each period, such as
+a monthly or quarterly price. Strømligning knows these, so they need no setup:
+the sensors follow the price of each period.
+
+Other fixed-price products lock the price when the agreement is made, so each
+customer has their own. These have an extra setup step for your agreed
+electricity price in kr/kWh including VAT. Enter only the electricity price,
+without grid tariffs, taxes or subscription fees. The API calculates tariffs and
+taxes separately.
 
 The integration does not use the product's current advertised price as your
 agreement price. Change the saved price under the integration's **Configure**
-settings when your agreement changes. Selecting another fixed-price product
-requires entering its price; selecting a variable product removes the saved
-fixed price.
+settings when your agreement changes. Selecting another product with a price
+locked at signup requires entering its price; selecting any other product
+removes the saved fixed price.
 
-Existing fixed-price entries without a saved price show a repair notification
+Existing entries for a price locked at signup without a saved price show a repair notification
 with instructions for entering it under **Configure**.
